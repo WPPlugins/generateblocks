@@ -5,7 +5,7 @@ Tags: blocks, gutenberg, editor, page builder, posts
 Requires at least: 6.7
 Tested up to: 7.1
 Requires PHP: 7.2
-Stable tag: 2.5.0
+Stable tag: 2.5.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -131,6 +131,10 @@ GenerateBlocks was built to work hand-in-hand with [GeneratePress](https://gener
 Please report security bugs found in the source code of the GenerateBlocks plugin through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/3910aedb-3fe0-4221-8b1e-ff4e4aea3495). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
 
 == Changelog ==
+
+= 2.5.1 =
+* Security: Improve HTML sanitization in dynamic tag previews and frontend replace modifier output
+* Security: Detect encoded dynamic tags on save
 
 = 2.5.0 =
 * Feature: Redesign the Settings page with the GeneratePress design system

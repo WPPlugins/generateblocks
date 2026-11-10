@@ -205,7 +205,11 @@ class GenerateBlocks_Dynamic_Tag_Security extends GenerateBlocks_Singleton {
 			return false;
 		}
 
-		$has_dynamic_tag_syntax = false !== strpos( $content, '{{' );
+		// The block editor decodes HTML entities (`&#123;`) when it loads content, and
+		// writes the decoded `{{` back on the next save. Check the decoded form too, so
+		// an encoded brace can't slip a tag past the gate.
+		$has_dynamic_tag_syntax = false !== strpos( $content, '{{' ) ||
+			false !== strpos( html_entity_decode( $content, ENT_QUOTES | ENT_HTML5, 'UTF-8' ), '{{' );
 		$has_dynamic_attributes = false;
 
 		if ( class_exists( 'GenerateBlocks_Dynamic_Content' ) && method_exists( 'GenerateBlocks_Dynamic_Content', 'content_has_dynamic_attribute_markers' ) ) {

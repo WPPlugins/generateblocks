@@ -189,7 +189,18 @@ class GenerateBlocks_Dynamic_Tag_Callbacks extends GenerateBlocks_Singleton {
 		$search = (string) $replace_parts[0] ?? '';
 		$replace = (string) $replace_parts[1] ?? '';
 
-		return str_replace( $search, $replace, $output );
+		$result = str_replace( $search, $replace, $output );
+
+		// The substitution runs after save-time kses has checked the content, so it
+		// can change how markup in the output parses. Sanitize the result again
+		// whenever it changed. Uses the same allowed HTML as the meta tags, plus the
+		// iframe attributes existing output may carry. Dropping `sandbox` would lift
+		// restrictions the author set on the embed.
+		if ( $result !== $output && false !== strpos( $result, '<' ) ) {
+			$result = wp_kses( $result, GenerateBlocks_Dynamic_Tags::get_replacement_allowed_html() );
+		}
+
+		return $result;
 	}
 
 	/**

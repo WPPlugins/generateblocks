@@ -532,13 +532,14 @@ class GenerateBlocks_Dynamic_Tags extends GenerateBlocks_Singleton {
 		// capability change, so a resolved preview cached while a user was trusted
 		// must not be replayable after they are demoted — and the untrusted response
 		// resolves nothing, so caching it would only serve stale blanks to a user
-		// promoted later. The unfiltered_html bit is part of the key because
-		// sanitize_preview_replacement() varies on it at build time (a trusted user
-		// can hold manage_options without unfiltered_html, e.g. multisite admins).
+		// promoted later. Keep the unfiltered_html bit so losing that capability
+		// misses the cache even when the user remains trusted. The `v2`
+		// prefix (2.5.1) keeps previews cached before sanitize_preview_replacement()
+		// applied to every viewer from being served.
 		if ( $is_trusted ) {
 			// Create a unique cache key.
 			$cache_key = sprintf(
-				'replacements_%s_%s_%s_%s_%s',
+				'replacements_v2_%s_%s_%s_%s_%s',
 				md5( $content ),
 				$client_id,
 				$post_id,
@@ -647,21 +648,19 @@ class GenerateBlocks_Dynamic_Tags extends GenerateBlocks_Singleton {
 	/**
 	 * Sanitize a dynamic tag replacement returned to the editor preview.
 	 *
-	 * Saved post content from users without unfiltered_html is filtered by WordPress
-	 * before render, but preview replacements are generated before save and can include
-	 * raw option-derived markup such as replace:<img onerror=...>. Keep admins' preview
-	 * output unchanged; strip unsafe markup for users who cannot save it.
+	 * Preview replacements can include raw option-derived markup such as
+	 * replace:<img onerror=...>, and the editor renders them as HTML. The viewer is
+	 * not necessarily the author: an admin opening a contributor's post previews the
+	 * contributor's tags. Strip unsafe markup for every viewer. This only affects the
+	 * editor preview; frontend output is unchanged.
 	 *
 	 * @since 2.4.0
+	 * @since 2.5.1 Applies to users with unfiltered_html too.
 	 *
 	 * @param mixed $replacement Replacement value.
 	 * @return mixed Sanitized replacement.
 	 */
 	private static function sanitize_preview_replacement( $replacement ) {
-		if ( current_user_can( 'unfiltered_html' ) ) {
-			return $replacement;
-		}
-
 		if ( ! is_scalar( $replacement ) ) {
 			return '';
 		}
@@ -675,11 +674,39 @@ class GenerateBlocks_Dynamic_Tags extends GenerateBlocks_Singleton {
 			return $replacement;
 		}
 
-		add_filter( 'wp_kses_allowed_html', [ 'GenerateBlocks_Dynamic_Tags', 'expand_allowed_html' ], 10, 2 );
-		$replacement = wp_kses_post( $replacement );
-		remove_filter( 'wp_kses_allowed_html', [ 'GenerateBlocks_Dynamic_Tags', 'expand_allowed_html' ], 10, 2 );
+		return wp_kses( $replacement, self::get_replacement_allowed_html() );
+	}
 
-		return $replacement;
+	/**
+	 * Get allowed markup for replace modifiers and editor preview replacements.
+	 *
+	 * Preserve iframe restrictions and presentation attributes on these paths.
+	 * Meta getters keep their existing allowlist through expand_allowed_html().
+	 *
+	 * @since 2.5.1
+	 *
+	 * @return array Allowed HTML tags and attributes.
+	 */
+	public static function get_replacement_allowed_html() {
+		// Keep the same filter order as the meta getters, including site overrides.
+		add_filter( 'wp_kses_allowed_html', [ __CLASS__, 'expand_allowed_html' ], 10, 2 );
+		$allowed_html = wp_kses_allowed_html( 'post' );
+		remove_filter( 'wp_kses_allowed_html', [ __CLASS__, 'expand_allowed_html' ], 10, 2 );
+
+		if ( isset( $allowed_html['iframe'] ) && is_array( $allowed_html['iframe'] ) ) {
+			$allowed_html['iframe'] += [
+				'sandbox'        => true,
+				'allow'          => true,
+				'loading'        => true,
+				'referrerpolicy' => true,
+				'name'           => true,
+				'class'          => true,
+				'id'             => true,
+				'style'          => true,
+			];
+		}
+
+		return $allowed_html;
 	}
 
 
