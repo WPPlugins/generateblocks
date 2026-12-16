@@ -106,6 +106,83 @@ class GenerateBlocks_Register_Dynamic_Tag {
 	}
 
 	/**
+	 * Find the dynamic tags a block saved.
+	 *
+	 * A tag only counts when it sits whole inside one of the block's own saved strings.
+	 *
+	 * A block with inner blocks saves several strings: one before, between and after its
+	 * inner blocks. The block's innerHTML is those strings joined together, so "{" before
+	 * an inner block and "{post_title}}" after it would read there as one tag nobody saved.
+	 * Each string is searched on its own instead. What the inner blocks printed is theirs
+	 * and is never searched, not even when the block saved no markup at all.
+	 *
+	 * A block without inner blocks has one string, and a caller that passes no block passes
+	 * the text itself. Both are searched whole, as before.
+	 *
+	 * @since 2.5.2
+	 *
+	 * @param array  $block      The parsed block.
+	 * @param string $block_html The block's markup, or the text to search when there is no block.
+	 * @return array The matches, as find_matches() returns them.
+	 */
+	private static function find_saved_matches( $block, $block_html ) {
+		if ( empty( $block['innerBlocks'] ) ) {
+			return self::find_matches( $block_html, self::$tags );
+		}
+
+		$strings = isset( $block['innerContent'] ) && is_array( $block['innerContent'] )
+			? $block['innerContent']
+			: [ $block['innerHTML'] ?? '' ];
+		$matches = [];
+
+		foreach ( $strings as $string ) {
+			if ( is_string( $string ) && generateblocks_str_contains( $string, '{{' ) ) {
+				$matches = array_merge( $matches, self::find_matches( $string, self::$tags ) );
+			}
+		}
+
+		return $matches;
+	}
+
+	/**
+	 * Check a page link that another plugin's callback built.
+	 *
+	 * The next and previous page links carry the visitor's own URL, and link attributes
+	 * run through do_shortcode(). GenerateBlocks' own callbacks check the link before they
+	 * return it. Another plugin can register these tags with callbacks of its own (GP
+	 * Premium 2.5.6 and older does, when GenerateBlocks Pro is not active), and those
+	 * return the link unchecked. The same check runs on their value here, so an unsafe
+	 * link isn't printed. See generateblocks_is_safe_request_url().
+	 *
+	 * GenerateBlocks' own callbacks are left alone: their output is unchanged.
+	 *
+	 * @since 2.5.2
+	 *
+	 * @param string $tag_name    The tag name.
+	 * @param mixed  $callback    The tag's registered callback.
+	 * @param mixed  $replacement The value the callback returned.
+	 * @return mixed The value, or an empty string when it is an unsafe link.
+	 */
+	private static function check_request_url_replacement( $tag_name, $callback, $replacement ) {
+		if ( 'previous_posts_page_url' !== $tag_name && 'next_posts_page_url' !== $tag_name ) {
+			return $replacement;
+		}
+
+		if ( ! is_string( $replacement ) || '' === $replacement ) {
+			return $replacement;
+		}
+
+		$owner = is_array( $callback ) && isset( $callback[0] ) ? $callback[0] : null;
+		$owner = is_object( $owner ) ? get_class( $owner ) : $owner;
+
+		if ( 'GenerateBlocks_Dynamic_Tag_Callbacks' === $owner ) {
+			return $replacement;
+		}
+
+		return generateblocks_is_safe_request_url( $replacement ) ? $replacement : '';
+	}
+
+	/**
 	 * Replace tags.
 	 *
 	 * @param string $content The content.
@@ -134,7 +211,7 @@ class GenerateBlocks_Register_Dynamic_Tag {
 			return GenerateBlocks_Dynamic_Tag_Security::replace_dynamic_tags_with_empty( $content, $block_html );
 		}
 
-		$matches = self::find_matches( $block_html, self::$tags );
+		$matches = self::find_saved_matches( $block, $block_html );
 
 		// Resolve every tag first (keeping the per-tag filters and the required-bail below),
 		// then substitute the whole set in one pass via replace_tags_in_content(). Resolving
@@ -158,6 +235,7 @@ class GenerateBlocks_Register_Dynamic_Tag {
 			$options_string = isset( $match[2] ) ? ltrim( $match[2], ' ' ) : '';
 			$options        = self::parse_options( $options_string, $tag_name );
 			$replacement    = $data['return']( $options, $block, $instance );
+			$replacement    = self::check_request_url_replacement( $tag_name, $data['return'], $replacement );
 			$og_replacement = $replacement;
 			$supports       = $data['supports'];
 			$required       = ! isset( $options['required'] ) || 'false' !== $options['required'];

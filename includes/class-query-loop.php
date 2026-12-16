@@ -138,6 +138,11 @@ class GenerateBlocks_Query_Loop {
 			$query_args['post_status'] = 'publish';
 		}
 
+		// A saved date_query passes through unmapped, so clean its relations here too.
+		if ( isset( $query_args['date_query'] ) && is_array( $query_args['date_query'] ) ) {
+			$query_args['date_query'] = GenerateBlocks_Query_Utils::sanitize_date_query_relations( $query_args['date_query'] );
+		}
+
 		return $query_args;
 	}
 

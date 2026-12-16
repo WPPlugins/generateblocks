@@ -3,9 +3,9 @@ Contributors: edge22
 Donate link: https://generatepress.com
 Tags: blocks, gutenberg, editor, page builder, posts
 Requires at least: 6.7
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.2
-Stable tag: 2.5.1
+Stable tag: 2.5.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -131,6 +131,13 @@ GenerateBlocks was built to work hand-in-hand with [GeneratePress](https://gener
 Please report security bugs found in the source code of the GenerateBlocks plugin through the [Patchstack Vulnerability Disclosure Program](https://patchstack.com/database/vdp/3910aedb-3fe0-4221-8b1e-ff4e4aea3495). The Patchstack team will assist you with verification, CVE assignment, and notify the developers of this plugin.
 
 == Changelog ==
+
+= 2.5.2 =
+* Security: Harden Query block pagination links, date queries and editor previews
+* Security: Harden dynamic tag output
+* Feature: Add the generateblocks_query_block_capability PHP filter to choose who can preview Query blocks with their own settings
+* Tweak: Authors, Contributors, and Editors on multisite or with unfiltered HTML disabled now see recent posts in Query block editor previews and post pickers. Published pages are unchanged.
+* Tweak: Dynamic tag values shortened with the trunc option may lose unsupported markup such as inline SVG icons
 
 = 2.5.1 =
 * Security: Improve HTML sanitization in dynamic tag previews and frontend replace modifier output

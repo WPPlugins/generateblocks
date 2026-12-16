@@ -26,6 +26,40 @@ class GenerateBlocks_Query_Utils extends GenerateBlocks_Singleton {
 	}
 
 	/**
+	 * Whether the current user may preview Query blocks with their own settings.
+	 *
+	 * @since 2.5.2
+	 *
+	 * @return bool
+	 */
+	public static function user_can_use_query_blocks() {
+		/**
+		 * Filter the capability a user needs to use Query blocks.
+		 *
+		 * Return a capability name, such as 'edit_others_posts', to choose who can
+		 * use Query blocks. The default empty string keeps the same check dynamic
+		 * tags use: users with unfiltered_html or manage_options. Other users get a
+		 * fixed preview of the latest posts in the editor.
+		 *
+		 * SECURITY: Query blocks pass their settings to WP_Query. Only grant this to
+		 * roles you trust to read anything those settings can reach.
+		 *
+		 * @since 2.5.2
+		 *
+		 * @param string $capability The capability required. Default ''.
+		 */
+		$capability = apply_filters( 'generateblocks_query_block_capability', '' );
+
+		if ( is_string( $capability ) && '' !== $capability ) {
+			return current_user_can( $capability );
+		}
+
+		return class_exists( 'GenerateBlocks_Dynamic_Tag_Security' ) &&
+			method_exists( 'GenerateBlocks_Dynamic_Tag_Security', 'user_can_author_dynamic_data' ) &&
+			GenerateBlocks_Dynamic_Tag_Security::user_can_author_dynamic_data();
+	}
+
+	/**
 	 * Register REST routes.
 	 *
 	 * @return void
@@ -103,6 +137,10 @@ class GenerateBlocks_Query_Utils extends GenerateBlocks_Singleton {
 			$args['has_published_posts'] = true;
 		}
 
+		if ( isset( $args['date_query'] ) ) {
+			$args['date_query'] = self::sanitize_date_query_relations( $args['date_query'] );
+		}
+
 		$number    = $args['number'];
 		$query     = new WP_User_Query( $args );
 		$max_pages = (int) ceil( $query->get_total() / $number );
@@ -165,6 +203,29 @@ class GenerateBlocks_Query_Utils extends GenerateBlocks_Singleton {
 			'post_id'   => $current_post,
 			'author_id' => $current_author,
 		];
+
+		// Users who can't use Query blocks get a fixed preview of the latest posts.
+		// Nothing they send reaches WP_Query or the filters below.
+		if ( ! self::user_can_use_query_blocks() ) {
+			// Sticky posts are ignored so the preview stays within the posts cap.
+			// The preview is one page and every request gets that same page, so it
+			// reports no page count: the editor's post picker asks for every page
+			// the count names.
+			$args       = [
+				'post_type'           => 'post',
+				'post_status'         => 'publish',
+				'ignore_sticky_posts' => true,
+				'no_found_rows'       => true,
+			];
+			$page       = 1;
+			$attributes = [];
+			$context    = [];
+			$query_type = 'WP_Query';
+			$current    = [
+				'post_id'   => null,
+				'author_id' => null,
+			];
+		}
 
 		/**
 		 * Filter the args for get-wp-query calls before they're passed to get_wp_query_args.
@@ -327,6 +388,8 @@ class GenerateBlocks_Query_Utils extends GenerateBlocks_Singleton {
 				},
 				$args['date_query'] ?? []
 			);
+
+			$args['date_query'] = self::sanitize_date_query_relations( $args['date_query'] );
 		}
 
 		/**
@@ -367,6 +430,36 @@ class GenerateBlocks_Query_Utils extends GenerateBlocks_Singleton {
 				'author_id' => $current_author_id,
 			]
 		);
+	}
+
+	/**
+	 * Make every 'relation' in a date query AND or OR, at every depth.
+	 *
+	 * WP_Date_Query cleans 'relation' everywhere except inside an array nested under
+	 * a date key such as 'before', yet it still joins that array's clauses with that
+	 * array's 'relation' when it builds the SQL. A date query from a request or a
+	 * saved block could put SQL there. This applies core's own rule (OR if it says
+	 * OR, otherwise AND) at every depth, so valid date queries are unchanged.
+	 *
+	 * @since 2.5.2
+	 *
+	 * @param mixed $date_query The date_query argument.
+	 * @return mixed The date query with every relation set to 'AND' or 'OR'.
+	 */
+	public static function sanitize_date_query_relations( $date_query ) {
+		if ( ! is_array( $date_query ) ) {
+			return $date_query;
+		}
+
+		foreach ( $date_query as $key => $value ) {
+			if ( 'relation' === $key ) {
+				$date_query[ $key ] = is_string( $value ) && 'OR' === strtoupper( $value ) ? 'OR' : 'AND';
+			} elseif ( is_array( $value ) ) {
+				$date_query[ $key ] = self::sanitize_date_query_relations( $value );
+			}
+		}
+
+		return $date_query;
 	}
 
 	/**

@@ -100,7 +100,16 @@ class GenerateBlocks_Dynamic_Tag_Callbacks extends GenerateBlocks_Singleton {
 			return $output;
 		}
 
-		return substr( $output, 0, (int) $options['trunc'] );
+		$result = substr( $output, 0, (int) $options['trunc'] );
+
+		// The cut runs after the output was sanitized, so it can leave a half-open tag
+		// or comment, and the text that follows would then parse as part of it.
+		// Sanitize the result again whenever the cut changed it, as with_replace() does.
+		if ( $result !== $output && false !== strpos( $result, '<' ) ) {
+			$result = wp_kses( $result, GenerateBlocks_Dynamic_Tags::get_replacement_allowed_html() );
+		}
+
+		return $result;
 	}
 
 	/**
@@ -741,6 +750,11 @@ class GenerateBlocks_Dynamic_Tag_Callbacks extends GenerateBlocks_Singleton {
 			$output = esc_url( add_query_arg( $page_key, $page - 1 ) );
 		}
 
+		// The URL is built from the visitor's request.
+		if ( ! generateblocks_is_safe_request_url( $output ) ) {
+			$output = '';
+		}
+
 		return self::output( $output, $options, $instance );
 	}
 
@@ -797,6 +811,11 @@ class GenerateBlocks_Dynamic_Tag_Callbacks extends GenerateBlocks_Singleton {
 			}
 
 			wp_reset_postdata(); // Restore original Post Data.
+		}
+
+		// The URL is built from the visitor's request.
+		if ( ! generateblocks_is_safe_request_url( $output ) ) {
+			$output = '';
 		}
 
 		return self::output( $output, $options, $instance );

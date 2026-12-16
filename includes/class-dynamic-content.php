@@ -479,7 +479,7 @@ class GenerateBlocks_Dynamic_Content {
 				'prev_next' => false,
 				'total' => $total,
 			);
-			$links = paginate_links( $paginate_args );
+			$links = generateblocks_paginate_links( $paginate_args );
 		} else {
 			$query_args = apply_filters(
 				'generateblocks_query_loop_args',
@@ -535,7 +535,7 @@ class GenerateBlocks_Dynamic_Content {
 				$paginate_args['add_args'] = array( 'paged' => $paged );
 			}
 
-			$links = paginate_links( $paginate_args );
+			$links = generateblocks_paginate_links( $paginate_args );
 			$wp_query = $prev_wp_query; // phpcs:ignore -- Restoring core global.
 			wp_reset_postdata(); // Restore original Post Data.
 		}
@@ -915,6 +915,11 @@ class GenerateBlocks_Dynamic_Content {
 
 				wp_reset_postdata(); // Restore original Post Data.
 			}
+
+			// The URL is built from the visitor's request.
+			if ( ! generateblocks_is_safe_request_url( $url ) ) {
+				$url = '';
+			}
 		}
 
 		if ( 'pagination-prev' === $link_type ) {
@@ -929,6 +934,11 @@ class GenerateBlocks_Dynamic_Content {
 				}
 			} elseif ( 1 !== $page ) {
 				$url = esc_url( add_query_arg( $page_key, $page - 1 ) );
+			}
+
+			// The URL is built from the visitor's request.
+			if ( ! generateblocks_is_safe_request_url( $url ) ) {
+				$url = '';
 			}
 		}
 

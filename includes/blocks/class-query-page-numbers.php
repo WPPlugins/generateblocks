@@ -51,7 +51,7 @@ class GenerateBlocks_Block_Query_Page_Numbers extends GenerateBlocks_Block {
 				$paginate_args['mid_size'] = $mid_size;
 			}
 
-			$content = paginate_links( $paginate_args );
+			$content = generateblocks_paginate_links( $paginate_args );
 		} else {
 			$query_data = $block->context['generateblocks/queryData']['data'] ?? null;
 			$max_pages  = $block->context['generateblocks/queryData']['maxPages'] ?? 0;
@@ -103,7 +103,7 @@ class GenerateBlocks_Block_Query_Page_Numbers extends GenerateBlocks_Block {
 				$paginate_args['add_args'] = array( 'paged' => $paged );
 			}
 
-			$content = paginate_links( $paginate_args );
+			$content = generateblocks_paginate_links( $paginate_args );
 		}
 
 		if ( empty( $content ) ) {

@@ -2376,6 +2376,79 @@ function generateblocks_get_escaped_html_attribute( $name, $value ) {
 }
 
 /**
+ * Whether a link built from the current request is safe to print.
+ *
+ * Query pagination links carry the visitor's own URL. Link attributes run through
+ * do_shortcode(), and rendered attributes are read back decoded, so a square bracket
+ * in the link could run a shortcode. So could one written as a character reference,
+ * such as &#91;. Reject square brackets and semicolons that could end a reference.
+ * A plain semicolon in a permalink path before the first ampersand is harmless.
+ *
+ * Two things are expected and ignored: the &#038; and &#039; that esc_url() writes, and
+ * the site's own address, which has square brackets when it is an IPv6 address.
+ *
+ * Nothing is rewritten. A safe link is printed exactly as before, and an unsafe one
+ * isn't printed at all.
+ *
+ * @since 2.5.2
+ *
+ * @param string $url The link as it will be printed, after esc_url().
+ * @return bool
+ */
+function generateblocks_is_safe_request_url( $url ) {
+	if ( ! is_string( $url ) ) {
+		return false;
+	}
+
+	if ( '' === $url ) {
+		return true;
+	}
+
+	$site_address = untrailingslashit( home_url() );
+
+	if ( '' !== $site_address && 0 === strpos( $url, $site_address ) ) {
+		$url = (string) substr( $url, strlen( $site_address ) );
+	}
+
+	// A custom permalink base can contain a semicolon. Skip only the plain path
+	// prefix, stopping before any bracket, reference, query string or fragment.
+	if ( '/' === ( $url[0] ?? '' ) ) {
+		$url = (string) substr( $url, strcspn( $url, '[]&?#' ) );
+	}
+
+	$url = str_replace( array( '&#038;', '&#039;' ), '', $url );
+
+	return false === strpbrk( $url, '[];' );
+}
+
+/**
+ * Get core's page-number links, or nothing when the request leaves any of them unsafe
+ * to print. See generateblocks_is_safe_request_url().
+ *
+ * @since 2.5.2
+ *
+ * @param array $args The paginate_links() arguments.
+ * @return string|string[]|void What paginate_links() returns, or an empty string.
+ */
+function generateblocks_paginate_links( $args ) {
+	$is_safe = true;
+	$check   = static function ( $link ) use ( &$is_safe ) {
+		// Core prints each link through esc_url() straight after this filter.
+		if ( ! generateblocks_is_safe_request_url( esc_url( $link ) ) ) {
+			$is_safe = false;
+		}
+
+		return $link;
+	};
+
+	add_filter( 'paginate_links', $check, PHP_INT_MAX );
+	$links = paginate_links( $args );
+	remove_filter( 'paginate_links', $check, PHP_INT_MAX );
+
+	return $is_safe ? $links : '';
+}
+
+/**
  * Escapes all attribute inside of the given block content.
  *
  * @param string $content The content of the block.

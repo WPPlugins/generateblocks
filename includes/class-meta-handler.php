@@ -475,7 +475,15 @@ class GenerateBlocks_Meta_Handler extends GenerateBlocks_Singleton {
 
 		// Some user meta is stored as user data.
 		// If we're looking for user meta and can't find it, let's check for user data as well.
-		if ( ! $meta && 'get_user_meta' === $callable ) {
+		// Core's function also answers to short names: "pass" reads the password hash and
+		// "activation_key" reads the password reset key, which DISALLOWED_KEYS only knows by
+		// their full names. Those two are never looked up here. A user's own meta with one
+		// of these names was found above, so it still reads.
+		if (
+			! $meta &&
+			'get_user_meta' === $callable &&
+			! in_array( $parent_name, [ 'pass', 'activation_key' ], true )
+		) {
 			$meta = get_the_author_meta( $parent_name, $id );
 		}
 
